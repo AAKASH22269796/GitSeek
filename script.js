@@ -16,62 +16,76 @@ form.addEventListener('submit',async (e) => {
     if(minrepo && !Number.isInteger(innumber)){
         return alert('Please enter a valid integer for minimum repositories');
     }
-    if(minrepo && parseInt(minrepo)<0){
+    if(minrepo && innumber<0){
         return alert('Minimum repositories cannot be negative');
     }
     if(loc && loc.length<2){
         return alert('Please enter a valid location');
     }
-    const minRepo = parseInt(minrepo);
     let query = username;
    
     if(minrepo!=''){
-        query += ` repos:${minRepo}..*`;
+        query += ` repos:${innumber}..*`;
     }
     if(loc!=''){
         query += ` location:${loc}`;
     }
+    const result=document.getElementById('results');
+    result.innerHTML = '';
+    const loading = document.getElementById('loading');
+    loading.textContent = 'Searching...';
     const url = `https://api.github.com/search/users?q=${encodeURIComponent(query)}&per_page=100`;
     try {
         const response = await fetch(url); 
         if (!response.ok) {
-            throw new Error(alert(`HTTP error! status: ${response.status}`));
+            throw new Error (`HTTP error! status: ${response.status}`);
         }
-        const data = await response.json();
-        // console.log("Total matches:", data.total_count);
-        // console.log("Results:", data.items);
-        // console.log("API response:", data);
-        const result=document.getElementById('results');
-        result.innerHTML = '';
+        const data = await response.json();     
         if(data.items.length === 0){
             result.textContent = 'No users found.';
             return;
         }
-        data.items.forEach(user => {
+        for(const user of data.items){
+            const profileResponse = await fetch(`https://api.github.com/users/${user.login}`);
+            console.log("Status:", profileResponse.status);
+            console.log("Remaining requests:", profileResponse.headers.get('X-RateLimit-Remaining'));
+            console.log("Rate limit reset:", profileResponse.headers.get('X-RateLimit-Reset'));
+            console.log("Error:", await profileResponse.clone().text());
+
+            if (!profileResponse.ok) {
+                throw new Error(`Profile request failed: ${profileResponse.status}`);
+            }
+            const profile = await profileResponse.json();
             const userDiv = document.createElement('div');
             userDiv.classList.add('user');
             const image=document.createElement('img');
             const name=document.createElement('h3');
             const link=document.createElement('a');
+            const repos=document.createElement('p');
+            repos.textContent=`Public Repositories: ${profile.public_repos}`;
+            
             image.src=user.avatar_url;
             image.alt=user.login;
             name.textContent=user.login;
+            
             link.href=user.html_url;
             link.target='_blank';
+            link.rel='noopener noreferrer';
             link.textContent='View Profile';
             userDiv.appendChild(image);
             userDiv.appendChild(name);
+            userDiv.appendChild(repos);
             userDiv.appendChild(link);
             result.appendChild(userDiv);
-        });
+        }
     }
-    catch {
-        alert('Something went wrong. Please try again.');
+    catch (error){
+        console.error('Error fetching data:', error);
+        alert(`Something went wrong. Please try again.${error.message}`);
     }
-    
-    
-          
-    
+    finally {
+        loading.textContent = '';
+    }
 });
 
 
